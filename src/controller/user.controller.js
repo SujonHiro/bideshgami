@@ -81,38 +81,14 @@ const registerCustomer = async (req, res) => {
 
 const registerAgency = async (req, res) => {
   const {
-    email,
-    gender,
-    designation,
-    password,
-    agencyName,
-    agencyType,
-    agencyAddress,
-    licenseNumber,
-    phone,
-    bankName,
-    accountName,
-    accountNumber,
-    branchName,
-    routingNumber,
-    companyPhoto,
-    uploadNID,
-    uploadTradeLicence,
-    uploadHLOrRL,
-    uploadCivilAviationLicence,
+    email, gender, designation, password, agencyName, agencyType,
+    agencyAddress, licenseNumber, phone, bankName, accountName,
+    accountNumber, branchName, routingNumber, companyPhoto,
+    uploadNID, uploadTradeLicence, uploadHLOrRL, uploadCivilAviationLicence,
   } = req.body;
 
-  if (
-    !email ||
-    !password ||
-    !agencyName ||
-    !agencyType ||
-    !agencyAddress ||
-    !licenseNumber ||
-    !phone ||
-    !gender ||
-    !designation
-  ) {
+  if (!email || !password || !agencyName || !agencyType || !agencyAddress ||
+      !licenseNumber || !phone || !gender || !designation) {
     return res.status(400).json({
       success: false,
       message: "Email, password, and required agency details are mandatory.",
@@ -133,33 +109,25 @@ const registerAgency = async (req, res) => {
       });
     }
 
+    const userId = new mongoose.Types.ObjectId();
+    const agencyId = new mongoose.Types.ObjectId();
+
     const agency = new Agency({
-      agencyName,
-      agencyType,
-      designation,
-      agencyAddress,
-      licenseNumber,
-      phone,
-      bankName,
-      accountName,
-      accountNumber,
-      branchName,
-      routingNumber,
-      companyPhoto,
-      uploadNID,
-      uploadTradeLicence,
-      uploadHLOrRL,
-      uploadCivilAviationLicence,
+      _id: agencyId,
+      user: userId, 
+      agencyName, agencyType, designation, agencyAddress,
+      licenseNumber, phone, bankName, accountName, accountNumber,
+      branchName, routingNumber, companyPhoto, uploadNID,
+      uploadTradeLicence, uploadHLOrRL, uploadCivilAviationLicence,
     });
+
     const user = new User({
-      email,
-      password,
-      gender,
+      _id: userId,
+      email, password, gender,
       role: "agency",
       profileType: "Agency",
-      profile: agency._id,
+      profile: agencyId, 
     });
-    agency.user = user._id;
 
     await agency.save({ session });
     await user.save({ session });
@@ -169,12 +137,13 @@ const registerAgency = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message:
-        "Agency registration successful. Your application is pending approval.",
+      message: "Agency registration successful. Your application is pending approval.",
     });
+
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
+    console.error("Registration Error:", error);
     res.status(500).json({
       success: false,
       message: "Error creating agency.",
