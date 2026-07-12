@@ -12,9 +12,9 @@ const uploadFile = (req, res) => {
       { resource_type: "auto" },
       (error, result) => {
         if (error) {
+          console.error("Cloudinary upload error:", error);
           return res.status(500).json({
             message: "File upload to Cloudinary failed",
-            error: error.message,
           });
         }
         res.status(200).json({
@@ -26,9 +26,9 @@ const uploadFile = (req, res) => {
 
     uploadStream.end(req.file.buffer);
   } catch (error) {
+    console.error("File upload error:", error);
     res.status(500).json({
       message: "File upload failed",
-      error: error.message,
     });
   }
 };

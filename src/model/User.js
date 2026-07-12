@@ -13,6 +13,9 @@ const userSchema = new Schema(
     email: {
       type: String,
       required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
     },
     password: {
       type: String,
@@ -25,7 +28,6 @@ const userSchema = new Schema(
     },
     role: {
       type: String,
-      required: true,
       enum: [
         "admin",
         "admin_employee",
@@ -34,6 +36,18 @@ const userSchema = new Schema(
         "agency",
         "agency_employee",
       ],
+    },
+    roleId: {
+      type: Schema.Types.ObjectId,
+      ref: "Role",
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+    refreshTokenId: {
+      type: String,
+      default: null,
     },
     profile: {
       type: Schema.Types.ObjectId,

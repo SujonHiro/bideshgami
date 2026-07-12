@@ -3,8 +3,15 @@ const User = require("../model/User");
 const Customer = require("../model/Customer");
 const Agency = require("../model/Agency");
 const Merchant = require("../model/Merchant");
-const TeamRole = require("../model/TeamRole");
-const jwt = require("jsonwebtoken");
+const Role = require("../model/Role");
+
+async function resolveSystemRole(key) {
+  const role = await Role.findOne({ key });
+  if (!role) {
+    throw new Error(`System role "${key}" not found. Run the role migration/seed.`);
+  }
+  return role;
+}
 
 const registerCustomer = async (req, res) => {
   const {
@@ -48,10 +55,13 @@ const registerCustomer = async (req, res) => {
       policeStation,
     });
 
+    const role = await resolveSystemRole("customer");
+
     const user = new User({
       email,
       password,
       role: "customer",
+      roleId: role._id,
       profileType: "Customer",
       profile: customer._id,
     });
@@ -71,10 +81,10 @@ const registerCustomer = async (req, res) => {
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
+    console.error("Error creating customer:", error);
     res.status(500).json({
       success: false,
       message: "Error creating customer.",
-      error: error.message,
     });
   }
 };
@@ -121,12 +131,15 @@ const registerAgency = async (req, res) => {
       uploadTradeLicence, uploadHLOrRL, uploadCivilAviationLicence,
     });
 
+    const role = await resolveSystemRole(`agency.${agencyType.toLowerCase()}`);
+
     const user = new User({
       _id: userId,
       email, password, gender,
       role: "agency",
+      roleId: role._id,
       profileType: "Agency",
-      profile: agencyId, 
+      profile: agencyId,
     });
 
     await agency.save({ session });
@@ -147,7 +160,6 @@ const registerAgency = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error creating agency.",
-      error: error.message,
     });
   }
 };
@@ -192,10 +204,13 @@ const registerMerchant = async (req, res) => {
       phone,
     });
 
+    const role = await resolveSystemRole("merchant");
+
     const user = new User({
       email,
       password,
       role: "merchant",
+      roleId: role._id,
       profileType: "Merchant",
       profile: merchant._id,
     });
@@ -214,80 +229,13 @@ const registerMerchant = async (req, res) => {
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
+    console.error("Error creating merchant:", error);
     res.status(500).json({
       success: false,
       message: "Error creating merchant.",
-      error: error.message,
     });
   }
 };
-
-const loginUser = async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res
-        .status(400)
-        .json({ message: "Email and password are required" });
-    }
-
-    const user = await User.findOne({ email });
-    if (!user || !user.isActive) {
-      return res.status(401).json({ message: "Invalid credentials" });
-    }
-
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) {
-      return res.status(401).json({ message: "Invalid credentials" });
-    }
-
-    switch (user.role) {
-      case "agency":
-      case "merchant": {
-        if (!user.profile) {
-          return res
-            .status(403)
-            .json({ message: "Login failed: User profile not found." });
-        }
-        const ProfileModel = mongoose.model(user.profileType);
-        const profile = await ProfileModel.findById(user.profile);
-
-        if (!profile || !profile.approved) {
-          return res.status(403).json({
-            message: "Your account is not yet approved by an administrator.",
-          });
-        }
-        break;
-      }
-
-      case "admin":
-      case "customer":
-      case "admin_employee":
-      case "agency_employee":
-        break;
-
-      default:
-        return res
-          .status(500)
-          .json({ message: "Login failed: Unknown user role." });
-    }
-    const token = jwt.sign(
-      { id: user._id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "1d" },
-    );
-    const userObj = user.toObject();
-    delete userObj.password;
-    delete userObj.email;
-    return res
-      .status(200)
-      .json({ message: "Login successful", userObj, token });
-  } catch (error) {
-    res.status(500).json({ message: "Error logging in", error });
-  }
-};
-
-//for agency
 
 const getProfile = async (req, res) => {
   res.json(req.user);
@@ -296,19 +244,12 @@ const getProfile = async (req, res) => {
 const createEmployee = async (req, res) => {
   try {
     const creator = req.user;
-    const { email, password, teamRoleId } = req.body;
+    const { email, password, roleId } = req.body;
 
-    if (creator.role !== "admin" && creator.role !== "agency") {
-      return res.status(403).json({
-        success: false,
-        message: "Forbidden: You do not have permission to create employees.",
-      });
-    }
-
-    if (!email || !password || !teamRoleId) {
+    if (!email || !password || !roleId) {
       return res.status(400).json({
         success: false,
-        message: "Email, password, and teamRoleId are required.",
+        message: "Email, password, and roleId are required.",
       });
     }
 
@@ -320,17 +261,46 @@ const createEmployee = async (req, res) => {
       });
     }
 
-    const teamRole = await TeamRole.findById(teamRoleId);
-    if (!teamRole) {
+    const role = await Role.findById(roleId);
+    if (!role) {
       return res
         .status(404)
         .json({ success: false, message: "The specified role was not found." });
     }
 
-    if (teamRole.createdBy.toString() !== creator._id.toString()) {
+    if (role.isSystem) {
+      return res.status(400).json({
+        success: false,
+        message: "Employees must be assigned a custom role, not a system role.",
+      });
+    }
+
+    if (role.createdBy.toString() !== creator._id.toString()) {
       return res.status(403).json({
         success: false,
         message: "Forbidden: You can only assign roles that you have created.",
+      });
+    }
+
+    if (creator.role === "agency") {
+      const expectedOrg = creator.profile ? creator.profile.toString() : null;
+      if (!role.orgId || role.orgId.toString() !== expectedOrg) {
+        return res.status(403).json({
+          success: false,
+          message: "Forbidden: This role does not belong to your agency.",
+        });
+      }
+    } else if (creator.role === "admin") {
+      if (role.orgId) {
+        return res.status(403).json({
+          success: false,
+          message: "Forbidden: Admin roles must not be scoped to an agency.",
+        });
+      }
+    } else {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: Only admins and agencies can create employees.",
       });
     }
 
@@ -341,7 +311,7 @@ const createEmployee = async (req, res) => {
       email,
       password,
       role: employeeRole,
-      teamRole: teamRole._id,
+      roleId: role._id,
       createdBy: creator._id,
     });
 
@@ -353,10 +323,10 @@ const createEmployee = async (req, res) => {
       data: employee,
     });
   } catch (error) {
+    console.error("Error creating employee:", error);
     res.status(500).json({
       success: false,
       message: "Error creating employee.",
-      error: error.message,
     });
   }
 };
@@ -365,7 +335,6 @@ module.exports = {
   registerCustomer,
   registerAgency,
   registerMerchant,
-  loginUser,
   createEmployee,
   getProfile,
 };

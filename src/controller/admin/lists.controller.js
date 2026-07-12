@@ -28,21 +28,35 @@ exports.createCountry = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error creating country",
-      error: error.message,
     });
   }
 };
 
 exports.getAllCountries = async (req, res) => {
   try {
-    const countries = await CountryModel.find();
-    res.status(200).json({ countries });
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const skip = (page - 1) * limit;
+
+    const [countries, total] = await Promise.all([
+      CountryModel.find().skip(skip).limit(limit).sort({ name: 1 }),
+      CountryModel.countDocuments(),
+    ]);
+
+    res.status(200).json({
+      countries,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
     console.error("Error fetching countries:", error);
     res.status(500).json({
       success: false,
       message: "Error fetching countries",
-      error: error.message,
     });
   }
 };
@@ -77,7 +91,6 @@ exports.createCategory = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error creating category",
-      error: error.message,
     });
   }
 };
@@ -85,16 +98,30 @@ exports.createCategory = async (req, res) => {
 //get allCategory list
 exports.getAllCategory = async (req, res) => {
   try {
-    const categories = await CategoryModel.find();
-    res
-      .status(200)
-      .json({ message: "Categories fetched successfully", categories });
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const skip = (page - 1) * limit;
+
+    const [categories, total] = await Promise.all([
+      CategoryModel.find().skip(skip).limit(limit).sort({ name: 1 }),
+      CategoryModel.countDocuments(),
+    ]);
+
+    res.status(200).json({
+      message: "Categories fetched successfully",
+      categories,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
     console.error("Error fetching categories:", error);
     res.status(500).json({
       success: false,
       message: "Error fetching categories",
-      error: error.message,
     });
   }
 };
@@ -122,7 +149,6 @@ exports.createWorkType = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error creating workType",
-      error: error.message,
     });
   }
 };
@@ -130,16 +156,30 @@ exports.createWorkType = async (req, res) => {
 //get allWorkType list
 exports.getAllWorkType = async (req, res) => {
   try {
-    const workTypes = await WorkTypeModel.find();
-    res
-      .status(200)
-      .json({ message: "WorkTypes fetched successfully", workTypes });
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const skip = (page - 1) * limit;
+
+    const [workTypes, total] = await Promise.all([
+      WorkTypeModel.find().skip(skip).limit(limit).sort({ workTypeName: 1 }),
+      WorkTypeModel.countDocuments(),
+    ]);
+
+    res.status(200).json({
+      message: "WorkTypes fetched successfully",
+      workTypes,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
     console.error("Error fetching workTypes:", error);
     res.status(500).json({
       success: false,
       message: "Error fetching workTypes",
-      error: error.message,
     });
   }
 };
@@ -166,7 +206,6 @@ exports.createReqDocument = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error creating documents",
-      error: error.message,
     });
   }
 };
@@ -175,15 +214,30 @@ exports.createReqDocument = async (req, res) => {
 
 exports.getDocuments = async (req, res) => {
   try {
-    const docs = await Document.find();
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const skip = (page - 1) * limit;
 
-    res.status(200).json({ message: "document fetched successfully", docs });
+    const [docs, total] = await Promise.all([
+      Document.find().skip(skip).limit(limit).sort({ name: 1 }),
+      Document.countDocuments(),
+    ]);
+
+    res.status(200).json({
+      message: "document fetched successfully",
+      docs,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
     console.error("Error fetching document:", error);
     res.status(500).json({
       success: false,
       message: "Error fetching document",
-      error: error.message,
     });
   }
 };

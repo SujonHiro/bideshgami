@@ -15,16 +15,34 @@ const createDocument = async (req, res) => {
       document,
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    console.error("Error creating document:", error);
+    res.status(400).json({ message: "Error creating document" });
   }
 };
 
 const getAllDocuments = async (req, res) => {
   try {
-    const documents = await Document.find();
-    res.status(200).json(documents);
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const skip = (page - 1) * limit;
+
+    const [documents, total] = await Promise.all([
+      Document.find().skip(skip).limit(limit).sort({ name: 1 }),
+      Document.countDocuments(),
+    ]);
+
+    res.status(200).json({
+      documents,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Error fetching documents:", error);
+    res.status(500).json({ message: "Error fetching documents" });
   }
 };
 

@@ -15,16 +15,34 @@ const createCurrency = async (req, res) => {
       currency,
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    console.error("Error creating currency:", error);
+    res.status(400).json({ message: "Error creating currency" });
   }
 };
 
 const getAllCurrencies = async (req, res) => {
   try {
-    const currencies = await Currency.find();
-    res.status(200).json(currencies);
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const skip = (page - 1) * limit;
+
+    const [currencies, total] = await Promise.all([
+      Currency.find().skip(skip).limit(limit).sort({ name: 1 }),
+      Currency.countDocuments(),
+    ]);
+
+    res.status(200).json({
+      currencies,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Error fetching currencies:", error);
+    res.status(500).json({ message: "Error fetching currencies" });
   }
 };
 
@@ -36,7 +54,8 @@ const getCurrencyById = async (req, res) => {
     }
     res.status(200).json(currency);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Error fetching currency:", error);
+    res.status(500).json({ message: "Error fetching currency" });
   }
 };
 
@@ -53,7 +72,8 @@ const updateCurrency = async (req, res) => {
     }
     res.status(200).json(currency);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Error updating currency:", error);
+    res.status(500).json({ message: "Error updating currency" });
   }
 };
 
@@ -65,7 +85,8 @@ const deleteCurrency = async (req, res) => {
     }
     res.status(204).send();
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Error deleting currency:", error);
+    res.status(500).json({ message: "Error deleting currency" });
   }
 };
 

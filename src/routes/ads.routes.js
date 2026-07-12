@@ -9,21 +9,15 @@ const {
 
 const PaymentController = require("../controller/agency/payment.controller");
 
-const checkPermission = require("../middleware/checkPermission");
+const authorize = require("../middleware/authorize");
 const isAuth = require("../middleware/isAuth");
 const router = express.Router();
 
-// Ad routes
-router.post("/create", isAuth, checkPermission("create_ads_work"), createAd);
-router.get("/:slug", isAuth, checkPermission("my_ads_details"), getAdsBySlug);
 router.get("/", getAllAds);
-router.get(
-  "/user/:userId",
-  isAuth,
-  checkPermission("my_ads"),
-  getAdsBySpecificUsers
-);
-router.put("/:slug", isAuth, checkPermission("edit_ads_work"), updateAd);
-router.post("/payment", PaymentController.createPayment);
+router.get("/user/:userId", isAuth, authorize("ads:view_own"), getAdsBySpecificUsers);
+router.post("/create", isAuth, authorize("ads:create"), createAd);
+router.get("/:slug", isAuth, authorize("ads:view_details"), getAdsBySlug);
+router.put("/:slug", isAuth, authorize("ads:edit"), updateAd);
+router.post("/payment", isAuth, authorize("payment:manage"), PaymentController.createPayment);
 
 module.exports = router;

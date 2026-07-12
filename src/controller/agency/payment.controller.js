@@ -15,7 +15,6 @@ exports.createPayment = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error creating payments",
-      error: error.message,
     });
   }
 };

@@ -2,28 +2,19 @@ const express = require("express");
 const router = express.Router();
 
 const listController = require("../controller/admin/lists.controller");
-const isAdmin = require("../middleware/isAdmin");
 const isAuth = require("../middleware/isAuth");
-const checkPermission = require("../middleware/checkPermission");
-
-router.post("/categories", isAuth, isAdmin, listController.createCategory);
+const authorize = require("../middleware/authorize");
 
 router.get("/categories", listController.getAllCategory);
+router.post("/categories", isAuth, authorize("category:manage"), listController.createCategory);
 
-router.post(
-  "/countries",
-  isAuth,
-  checkPermission("create_country"),
-
-  listController.createCountry,
-);
 router.get("/countries", listController.getAllCountries);
-
-router.post("/workTypes", isAuth, isAdmin, listController.createWorkType);
+router.post("/countries", isAuth, authorize("country:create"), listController.createCountry);
 
 router.get("/workTypes", listController.getAllWorkType);
+router.post("/workTypes", isAuth, authorize("worktype:manage"), listController.createWorkType);
 
-router.post("/documents", isAuth, isAdmin, listController.createReqDocument);
 router.get("/documents", listController.getDocuments);
+router.post("/documents", isAuth, authorize("document:manage"), listController.createReqDocument);
 
 module.exports = router;

@@ -1,4 +1,5 @@
 const AgencyModel = require("../../model/Agency");
+const User = require("../../model/User");
 
 exports.getAllAgencies = async (req, res) => {
   try {
@@ -9,7 +10,6 @@ exports.getAllAgencies = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error fetching agencies",
-      error: error.message,
     });
   }
 };
@@ -26,7 +26,6 @@ exports.getPendingAgencies = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error fetching pending agencies",
-      error: error.message,
     });
   }
 };
@@ -42,18 +41,25 @@ exports.approveAgency = async (req, res) => {
     await agency.save();
     res.status(200).json({ message: "AgencyTeam approved successfully" });
   } catch (error) {
-    res.status(500).json({ message: "Error approving agencyTeam", error });
+    console.error("Error approving agency:", error);
+    res.status(500).json({ message: "Error approving agencyTeam" });
   }
 };
 
 exports.rejectAgency = async (req, res) => {
   try {
     const { agencyId } = req.params;
+    const agency = await AgencyModel.findById(agencyId);
+    if (!agency) {
+      return res.status(404).json({ message: "AgencyTeam not found" });
+    }
+    await User.findByIdAndDelete(agency.user);
     await AgencyModel.findByIdAndDelete(agencyId);
     res
       .status(200)
       .json({ message: "AgencyTeam rejected and deleted successfully" });
   } catch (error) {
-    res.status(500).json({ message: "Error rejecting agencyTeam", error });
+    console.error("Error rejecting agency:", error);
+    res.status(500).json({ message: "Error rejecting agencyTeam" });
   }
 };

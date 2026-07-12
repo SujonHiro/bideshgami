@@ -7,8 +7,7 @@ exports.createAd = async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
   try {
-    const userId = req.user?._id || req.body.userId;
-    console.log("userId", userId);
+    const userId = req.user._id;
     if (!userId) {
       return res.status(400).json({
         success: false,
@@ -76,7 +75,6 @@ exports.createAd = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error creating ad",
-      error: error.message,
     });
   }
 };
@@ -203,19 +201,19 @@ exports.getAdsBySpecificUsers = async (req, res) => {
   const { userId } = req.params;
 
   try {
-    if (req.user._id.toString() !== userId.toString()) {
+    if (!userId) {
+      return res.status(400).json({ message: "User ID is required" });
+    }
+    if (req.user._id.toString() !== userId) {
       return res
         .status(403)
         .json({ message: "You are not authorized to view other users' ads" });
     }
-    const ads = await AdsModel.find({ userId: userId })
+    const ads = await AdsModel.find({ userId })
       .select("banner title slug salary currency companyName totalQuota")
       .populate("currency", "symbol");
 
-    if (!userId) {
-      return res.status(400).json({ message: "User ID is required" });
-    }
-    if (!ads) {
+    if (!ads || ads.length === 0) {
       return res.status(404).json({ message: "Ads not found" });
     }
     res.status(200).json({ success: true, data: ads });
@@ -228,16 +226,34 @@ exports.getAdsBySpecificUsers = async (req, res) => {
 //get all ads
 exports.getAllAds = async (req, res) => {
   try {
-    const ads = await AdsModel.find().select(
-      "title banner basePrice approved slug",
-    );
-    res.status(200).json({ success: true, data: ads });
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 20));
+    const skip = (page - 1) * limit;
+
+    const [ads, total] = await Promise.all([
+      AdsModel.find()
+        .select("title banner basePrice approved slug")
+        .skip(skip)
+        .limit(limit)
+        .sort({ createdAt: -1 }),
+      AdsModel.countDocuments(),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: ads,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
     console.error("Get all ads error:", error);
     res.status(500).json({
       success: false,
       message: "Error fetching ads",
-      error: error.message,
     });
   }
 };
@@ -356,7 +372,6 @@ exports.updateAd = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error updating ad",
-      error: error.message,
     });
   }
 };
